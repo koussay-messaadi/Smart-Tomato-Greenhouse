@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "author": "Serre Intelligente PFE",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 100, "attrs": {} },
+    { "type": "wokwi-dht22", "id": "dht1", "top": -100, "left": -80, "attrs": {} },
+    { "type": "wokwi-potentiometer", "id": "pot1", "top": -80, "left": 340, "attrs": {} },
+    { "type": "wokwi-hc-sr04", "id": "ultra1", "top": -120, "left": 120, "attrs": { "distance": "15" } },
+    { "type": "wokwi-led", "id": "led_ca", "top": 240, "left": 20, "attrs": { "color": "red", "label": "Pompe Ca" } },
+    { "type": "wokwi-led", "id": "led_irr", "top": 240, "left": 120, "attrs": { "color": "green", "label": "Irrigation" } },
+    { "type": "wokwi-led", "id": "led_ev", "top": 240, "left": 220, "attrs": { "color": "blue", "label": "Electrovanne" } },
+    { "type": "wokwi-resistor", "id": "r_ca", "top": 200, "left": 20, "attrs": { "value": "330" } },
+    { "type": "wokwi-resistor", "id": "r_irr", "top": 200, "left": 120, "attrs": { "value": "330" } },
+    { "type": "wokwi-resistor", "id": "r_ev", "top": 200, "left": 220, "attrs": { "value": "330" } },
+    { "type": "wokwi-pushbutton", "id": "btn_stop", "top": 240, "left": 340, "attrs": { "color": "red", "label": "URGENCE" } }
+  ],
+  "connections": [
+    ["dht1:VCC", "esp:3V3", "red", ["v0"]],
+    ["dht1:SDA", "esp:4", "green", ["v0"]],
+    ["dht1:GND", "esp:GND.1", "black", ["v0"]],
+
+    ["pot1:VCC", "esp:3V3", "red", ["v0"]],
+    ["pot1:SIG", "esp:34", "green", ["v0"]],
+    ["pot1:GND", "esp:GND.1", "black", ["v0"]],
+
+    ["ultra1:VCC", "esp:5V", "red", ["v0"]],
+    ["ultra1:TRIG", "esp:5", "orange", ["v0"]],
+    ["ultra1:ECHO", "esp:18", "yellow", ["v0"]],
+    ["ultra1:GND", "esp:GND.2", "black", ["v0"]],
+
+    ["esp:26", "r_ca:1", "red", ["v0"]],
+    ["r_ca:2", "led_ca:A", "red", ["v0"]],
+    ["led_ca:C", "esp:GND.1", "black", ["v0"]],
+
+    ["esp:27", "r_irr:1", "green", ["v0"]],
+    ["r_irr:2", "led_irr:A", "green", ["v0"]],
+    ["led_irr:C", "esp:GND.1", "black", ["v0"]],
+
+    ["esp:25", "r_ev:1", "blue", ["v0"]],
+    ["r_ev:2", "led_ev:A", "blue", ["v0"]],
+    ["led_ev:C", "esp:GND.2", "black", ["v0"]],
+
+    ["btn_stop:1.l", "esp:33", "purple", ["v0"]],
+    ["btn_stop:2.l", "esp:GND.2", "black", ["v0"]]
+  ]
+}

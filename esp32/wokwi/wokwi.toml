@@ -1,0 +1,4 @@
+[wokwi]
+version = 1
+firmware = "sketch_build/sketch.ino.merged.bin"
+elf = "sketch_build/sketch.ino.elf"
