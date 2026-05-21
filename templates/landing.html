@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Serre Tomate Intelligente — PFE</title>
+<meta name="description" content="Prototype de serre intelligente : IA, IoT et fertigation calcium automatique pour la tomate.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --cream:#faf8f4;--warm-white:#f3f0ea;--sand:#e8e2d8;
+  --forest:#1a3c2a;--forest-light:#2d5a3f;--olive:#5a6e3a;
+  --terra:#c4553a;--terra-light:#d4735e;--gold:#b8943e;
+  --text-dark:#1c1c1a;--text-body:#4a4a45;--text-muted:#8a8a82;
+  --serif:'DM Serif Display',Georgia,serif;
+  --sans:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;
+}
+
+/* Lenis handles scrolling — remove native smooth */
+html{font-size:16px}
+body{font-family:var(--sans);background:var(--cream);color:var(--text-dark);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+
+/* grain overlay — top of stack */
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:999;opacity:0.028;
+background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+/* ── Three.js canvas — fixed behind everything ── */
+#bg{position:fixed;inset:0;z-index:0;pointer-events:none;width:100vw;height:100vh;display:block}
+
+/* All page content sits above the canvas */
+.nav,section,footer,.marquee-wrap{position:relative;z-index:1}
+
+/* ── NAV ── */
+.nav{position:fixed;top:0;left:0;right:0;z-index:50;padding:18px 48px;display:flex;align-items:center;justify-content:space-between;transition:all 0.5s ease}
+.nav.scrolled{background:rgba(250,248,244,0.92);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid var(--sand);padding:14px 48px}
+.nav-logo{font-family:var(--serif);font-size:1.2rem;color:var(--forest);text-decoration:none}
+.nav-logo em{font-style:italic;color:var(--terra)}
+.nav-links{display:flex;gap:32px;align-items:center}
+.nav-links a{color:var(--text-body);text-decoration:none;font-size:0.8rem;font-weight:500;letter-spacing:0.02em;transition:color 0.3s}
+.nav-links a:hover{color:var(--forest)}
+.nav-cta{background:var(--forest);color:var(--cream);padding:9px 22px;border-radius:6px;font-weight:600;font-size:0.78rem;text-decoration:none;transition:all 0.35s;letter-spacing:0.01em}
+.nav-cta:hover{background:var(--forest-light);transform:translateY(-1px);box-shadow:0 4px 16px rgba(26,60,42,0.25)}
+
+/* ── CHAPTER LABEL ── */
+.chapter-label{display:inline-flex;align-items:center;gap:8px;font-size:0.6rem;font-weight:700;text-transform:uppercase;letter-spacing:0.18em;color:var(--terra);margin-bottom:18px;opacity:0;transform:translateX(-24px);will-change:transform,opacity}
+.chapter-label .ch-dot{width:5px;height:5px;border-radius:50%;background:currentColor;flex-shrink:0}
+
+/* ── HERO ── */
+.hero{min-height:100vh;display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:0 48px;gap:60px;position:relative}
+.hero-content{padding:80px 0}
+
+.hero-tag{display:inline-block;font-size:0.65rem;font-weight:600;text-transform:uppercase;letter-spacing:0.14em;color:var(--terra);border:1.5px solid var(--terra);padding:5px 14px;border-radius:3px;margin-bottom:28px;opacity:0}
+
+/* Word split — overflow clips the sliding words */
+#hero-h1{font-family:var(--serif);font-size:clamp(2.8rem,5.5vw,4.2rem);line-height:1.15;letter-spacing:-0.02em;color:var(--text-dark);margin-bottom:24px}
+.word{display:inline-block;overflow:hidden;vertical-align:bottom;line-height:1.15}
+.word-inner{display:inline-block;transform:translateY(108%);will-change:transform}
+#hero-h1 em{font-style:italic;color:var(--forest)}
+
+.hero-desc{font-size:1.05rem;line-height:1.8;color:var(--text-body);max-width:480px;margin-bottom:36px;opacity:0;transform:translateY(22px)}
+.hero-actions{display:flex;gap:14px;align-items:center;opacity:0;transform:translateY(22px)}
+
+/* Ken Burns on hero visual */
+.hero-visual{position:relative;height:100vh;overflow:hidden;opacity:0}
+.hero-visual img{width:100%;height:100%;object-fit:cover;transform-origin:55% 50%;animation:kenBurns 24s ease-in-out 1.5s infinite alternate}
+.hero-visual::after{content:'';position:absolute;inset:0;background:linear-gradient(to right,var(--cream) 0%,transparent 18%)}
+@keyframes kenBurns{from{transform:scale(1.10) translateX(0)}to{transform:scale(1.04) translateX(1.5%)}}
+
+/* ── BUTTONS ── */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:14px 28px;border-radius:8px;font-size:0.85rem;font-weight:600;text-decoration:none;transition:all 0.35s;border:none;cursor:pointer;font-family:var(--sans);letter-spacing:0.01em}
+.btn-primary{background:var(--forest);color:var(--cream)}
+.btn-primary:hover{background:var(--forest-light);transform:translateY(-2px);box-shadow:0 6px 24px rgba(26,60,42,0.22)}
+.btn-ghost{background:transparent;color:var(--text-dark);border:1.5px solid var(--sand)}
+.btn-ghost:hover{border-color:var(--text-muted);background:rgba(243,240,234,0.7)}
+.btn-arrow{transition:transform 0.3s;display:inline-block}
+.btn:hover .btn-arrow{transform:translateX(5px)}
+
+/* ── MARQUEE ── */
+.marquee-wrap{border-top:1px solid var(--sand);border-bottom:1px solid var(--sand);padding:16px 0;overflow:hidden;background:rgba(243,240,234,0.75);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.marquee{display:flex;gap:48px;animation:marqueeScroll 30s linear infinite;width:max-content}
+.marquee span{font-size:0.72rem;font-weight:600;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-muted);white-space:nowrap;display:flex;align-items:center;gap:12px}
+.marquee span::before{content:'';width:5px;height:5px;background:var(--terra);border-radius:50%}
+@keyframes marqueeScroll{to{transform:translateX(-50%)}}
+
+/* ── SECTION COMMON ── */
+section{padding:120px 48px}
+.section-inner{max-width:1100px;margin:0 auto}
+.section-tag{font-size:0.65rem;font-weight:600;text-transform:uppercase;letter-spacing:0.14em;color:var(--terra);margin-bottom:16px;opacity:0;transform:translateY(14px)}
+.section-heading{font-family:var(--serif);font-size:clamp(2rem,4vw,3rem);line-height:1.15;letter-spacing:-0.02em;margin-bottom:20px;opacity:0;transform:translateY(30px)}
+.section-desc{font-size:0.95rem;line-height:1.8;color:var(--text-body);max-width:520px;opacity:0;transform:translateY(14px)}
+
+/* ── ABOUT / BENTO ── */
+.about-section{background:rgba(243,240,234,0.70);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.bento{display:grid;grid-template-columns:repeat(12,1fr);gap:16px;margin-top:56px}
+.bento-card{background:var(--cream);border:1px solid var(--sand);border-radius:14px;padding:32px;position:relative;overflow:hidden;transition:border-color 0.4s,box-shadow 0.4s;opacity:0;transform:translateY(44px);will-change:transform,opacity}
+.bento-card:hover{border-color:var(--terra-light);box-shadow:0 8px 32px rgba(0,0,0,0.07)}
+.b-wide{grid-column:span 7}.b-narrow{grid-column:span 5}.b-third{grid-column:span 4}
+.b-img{padding:0}
+.b-img img{width:100%;height:100%;object-fit:cover;border-radius:13px;display:block;min-height:240px}
+.bento-card .b-label{font-size:0.6rem;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:var(--terra);margin-bottom:12px}
+.bento-card h3{font-family:var(--serif);font-size:1.3rem;margin-bottom:10px;line-height:1.3}
+.bento-card p{font-size:0.82rem;color:var(--text-body);line-height:1.7}
+
+/* ── PIPELINE ── */
+.pipeline{display:flex;align-items:stretch;margin-top:56px;border:1px solid var(--sand);border-radius:14px;overflow:hidden;background:rgba(250,248,244,0.88);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.pipe-step{flex:1;padding:32px 24px;text-align:center;border-right:1px solid var(--sand);position:relative;transition:background 0.3s;opacity:0;transform:translateX(-28px);will-change:transform,opacity}
+.pipe-step:last-child{border-right:none}
+.pipe-step:hover{background:rgba(243,240,234,0.9)}
+.pipe-num{font-family:var(--serif);font-size:2.4rem;color:var(--sand);line-height:1;margin-bottom:12px;transition:color 0.35s}
+.pipe-step:hover .pipe-num{color:var(--terra)}
+.pipe-step h4{font-size:0.82rem;font-weight:700;margin-bottom:6px;letter-spacing:-0.01em}
+.pipe-step p{font-size:0.72rem;color:var(--text-muted);line-height:1.55}
+
+/* ── NUMBERS ── */
+.numbers-section{background:rgba(26,60,42,0.87);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);color:var(--cream);position:relative;overflow:hidden}
+.numbers-section::before{content:'';position:absolute;top:-200px;right:-200px;width:600px;height:600px;background:radial-gradient(circle,rgba(90,110,58,0.28),transparent 70%);pointer-events:none}
+.numbers-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:32px;margin-top:56px}
+.num-item{text-align:center;opacity:0;transform:translateY(32px);will-change:transform,opacity}
+.num-value{font-family:var(--serif);font-size:clamp(2.5rem,5vw,3.6rem);line-height:1;margin-bottom:8px;color:var(--cream)}
+.num-label{font-size:0.78rem;color:rgba(250,248,244,0.6);font-weight:500}
+.num-divider{width:32px;height:2px;background:var(--terra);margin:12px auto 0;border-radius:1px;transform:scaleX(0);transform-origin:center;will-change:transform}
+
+/* ── TECH STACK ── */
+.stack-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:48px}
+.stack-item{border:1px solid var(--sand);border-radius:10px;padding:24px;transition:border-color 0.3s,background 0.3s;background:rgba(250,248,244,0.82);opacity:0;transform:translateY(32px);will-change:transform,opacity}
+.stack-item:hover{border-color:var(--forest-light);background:rgba(243,240,234,0.95)}
+.stack-item h4{font-size:0.88rem;font-weight:700;margin-bottom:6px}
+.stack-item .stack-cat{font-size:0.62rem;font-weight:600;text-transform:uppercase;letter-spacing:0.1em;color:var(--terra);margin-bottom:10px}
+.stack-item p{font-size:0.78rem;color:var(--text-body);line-height:1.6}
+
+/* ── CTA ── */
+.cta-section{text-align:center;background:rgba(243,240,234,0.62);border-top:1px solid var(--sand);position:relative;overflow:hidden}
+.cta-section .section-desc{margin:0 auto 36px;text-align:center;max-width:460px}
+.cta-section .btn{font-size:0.95rem;padding:16px 36px}
+.cta-section .section-inner{position:relative;z-index:1}
+
+/* CTA particle elements */
+.cta-particle{position:absolute;border-radius:50%;pointer-events:none;z-index:0;transform:translate(-50%,-50%)}
+
+/* Pulsing button glow */
+@keyframes btnPulse{
+  0%,100%{box-shadow:0 0 0 0 rgba(26,60,42,0.32)}
+  50%{box-shadow:0 0 0 16px rgba(26,60,42,0)}
+}
+.btn-pulsing{animation:btnPulse 2.8s ease-in-out infinite}
+
+/* ── FOOTER ── */
+footer{padding:28px 48px;text-align:center;font-size:0.72rem;color:var(--text-muted);border-top:1px solid var(--sand);background:rgba(250,248,244,0.85)}
+footer a{color:var(--forest);text-decoration:none}
+footer a:hover{text-decoration:underline}
+
+/* ── RESPONSIVE ── */
+@media(max-width:900px){
+  #bg{display:none} /* disable WebGL on mobile */
+  body{background:var(--cream)}
+  .hero{grid-template-columns:1fr;padding:100px 24px 60px}
+  .hero-visual{height:50vh;border-radius:16px}
+  .hero-visual::after{background:none}
+  section{padding:80px 24px}
+  .nav{padding:14px 24px}.nav-links{display:none}
+  .bento{grid-template-columns:1fr}
+  .b-wide,.b-narrow,.b-third{grid-column:span 1}
+  .pipeline{flex-direction:column}
+  .pipe-step{border-right:none;border-bottom:1px solid var(--sand)}
+  .pipe-step:last-child{border-bottom:none}
+  .numbers-grid{grid-template-columns:repeat(2,1fr)}
+  .stack-grid{grid-template-columns:1fr}
+  .about-section,.numbers-section,.stack-item,.pipeline{backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+</style>
+</head>
+<body>
+
+<!-- Three.js canvas — full-screen fluid paint background -->
+<canvas id="bg"></canvas>
+
+<!-- ── NAV ── -->
+<nav class="nav" id="nav">
+  <a class="nav-logo" href="/">Serre <em>Intelligente</em></a>
+  <div class="nav-links">
+    <a href="#about">Le projet</a>
+    <a href="#pipeline">Pipeline</a>
+    <a href="#tech">Technologies</a>
+    <a href="/dashboard" class="nav-cta">Monitoring</a>
+  </div>
+</nav>
+
+<!-- ── HERO — PROLOGUE ── -->
+<section class="hero">
+  <div class="hero-content">
+    <div class="hero-tag">Projet de fin d'études 2025–2026</div>
+    <!-- Words pre-split for GSAP animation -->
+    <h1 id="hero-h1">
+      <span class="word"><span class="word-inner">Détection,</span></span>&#32;<span class="word"><span class="word-inner">prévention,</span></span>&#32;<span class="word"><span class="word-inner"><em>action.</em></span></span>
+    </h1>
+    <p class="hero-desc">Un prototype de serre tomate qui combine vision par ordinateur et capteurs IoT pour détecter le BER et les maladies foliaires, puis agir automatiquement par fertigation calcium.</p>
+    <div class="hero-actions">
+      <a href="/dashboard" class="btn btn-primary">Ouvrir le monitoring <span class="btn-arrow">&rarr;</span></a>
+      <a href="#about" class="btn btn-ghost">Explorer</a>
+    </div>
+  </div>
+  <div class="hero-visual">
+    <img src="/static/img/greenhouse_hero.png" alt="Serre tomate intelligente" loading="eager">
+  </div>
+</section>
+
+<!-- ── MARQUEE ── -->
+<div class="marquee-wrap">
+  <div class="marquee">
+    <span>YOLOv8n</span><span>Raspberry Pi 4</span><span>ESP32</span><span>MQTT</span><span>Flask</span><span>SQLite</span><span>ONNX Runtime</span><span>Fertigation Calcium</span><span>PlantVillage</span><span>Computer Vision</span>
+    <span>YOLOv8n</span><span>Raspberry Pi 4</span><span>ESP32</span><span>MQTT</span><span>Flask</span><span>SQLite</span><span>ONNX Runtime</span><span>Fertigation Calcium</span><span>PlantVillage</span><span>Computer Vision</span>
+  </div>
+</div>
+
+<!-- ── ABOUT — CHAPITRE 01 ── -->
+<section id="about" class="about-section">
+  <div class="section-inner">
+    <div class="chapter-label" id="ch-about"><span class="ch-dot"></span><span>Chapitre 01 &mdash; Vision</span></div>
+    <div class="section-tag">Le projet</div>
+    <h2 class="section-heading">La serre qui voit,<br>comprend et réagit.</h2>
+    <p class="section-desc">Aucun travail existant ne combine détection IA, monitoring environnemental et fertigation automatique dans un seul prototype. Ce projet comble cette lacune.</p>
+    <div class="bento">
+      <div class="bento-card b-wide">
+        <div class="b-label">Détection</div>
+        <h3>Blossom-End Rot</h3>
+        <p>Le modèle YOLOv8n analyse les images de fruits en temps réel. Lorsque le BER est détecté avec une confiance supérieure à 75%, le système déclenche automatiquement une injection de calcium via la pompe doseuse — sans intervention humaine.</p>
+      </div>
+      <div class="bento-card b-narrow b-img">
+        <img src="/static/img/tomato_ber.png" alt="Tomate avec BER">
+      </div>
+      <div class="bento-card b-narrow b-img">
+        <img src="/static/img/smart_greenhouse.png" alt="Serre intelligente">
+      </div>
+      <div class="bento-card b-wide">
+        <div class="b-label">Classification</div>
+        <h3>10 maladies foliaires</h3>
+        <p>Un second modèle classe les feuilles parmi 10 pathologies du dataset PlantVillage. Chaque détection génère une alerte accompagnée d'une recommandation de traitement adaptée — fongicide, acaricide ou retrait des plants infectés.</p>
+      </div>
+      <div class="bento-card b-third">
+        <div class="b-label">Sécurité</div>
+        <h3>9 règles</h3>
+        <p>Durée maximale, cooldown de 4h, limite de 3 injections par jour, vérification du réservoir et arrêt d'urgence.</p>
+      </div>
+      <div class="bento-card b-third">
+        <div class="b-label">Monitoring</div>
+        <h3>Temps réel</h3>
+        <p>Température, humidité air et sol, niveau du réservoir. Toutes les 5 secondes via ESP32 et protocole MQTT.</p>
+      </div>
+      <div class="bento-card b-third">
+        <div class="b-label">Interface</div>
+        <h3>Dashboard web</h3>
+        <p>Accessible depuis n'importe quel appareil sur le réseau local. Historique, alertes et commandes manuelles.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── PIPELINE — CHAPITRE 02 ── -->
+<section id="pipeline">
+  <div class="section-inner">
+    <div class="chapter-label" id="ch-pipeline"><span class="ch-dot"></span><span>Chapitre 02 &mdash; Pipeline</span></div>
+    <div class="section-tag">Pipeline</div>
+    <h2 class="section-heading">Du capteur à la décision</h2>
+    <p class="section-desc">Cinq étapes, une boucle fermée.</p>
+    <div class="pipeline">
+      <div class="pipe-step">
+        <div class="pipe-num">01</div>
+        <h4>Capture</h4>
+        <p>Caméra Raspberry Pi<br>toutes les 10 minutes</p>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num">02</div>
+        <h4>Analyse</h4>
+        <p>Inférence YOLOv8n<br>format ONNX sur CPU</p>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num">03</div>
+        <h4>Décision</h4>
+        <p>Vérification des 9<br>règles de sécurité</p>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num">04</div>
+        <h4>Action</h4>
+        <p>Commande MQTT<br>vers ESP32 + pompe</p>
+      </div>
+      <div class="pipe-step">
+        <div class="pipe-num">05</div>
+        <h4>Suivi</h4>
+        <p>Enregistrement BDD<br>alerte dashboard</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── NUMBERS — CHAPITRE 03 ── -->
+<section class="numbers-section">
+  <div class="section-inner">
+    <div class="chapter-label" id="ch-numbers" style="color:var(--terra-light)">
+      <span class="ch-dot" style="background:var(--terra-light)"></span>
+      <span>Chapitre 03 &mdash; Résultats</span>
+    </div>
+    <div class="section-tag" style="color:var(--terra-light)">Résultats attendus</div>
+    <h2 class="section-heading" style="color:var(--cream)">Les chiffres du prototype</h2>
+    <div class="numbers-grid">
+      <div class="num-item">
+        <div class="num-value" data-target="85" data-prefix="&gt;" data-suffix="%">&gt;0%</div>
+        <div class="num-label">Précision détection BER</div>
+        <div class="num-divider"></div>
+      </div>
+      <div class="num-item">
+        <div class="num-value" data-target="5" data-prefix="&lt;" data-suffix="s">&lt;0s</div>
+        <div class="num-label">Temps de réaction</div>
+        <div class="num-divider"></div>
+      </div>
+      <div class="num-item">
+        <div class="num-value" data-target="10" data-prefix="" data-suffix="">0</div>
+        <div class="num-label">Classes maladies feuilles</div>
+        <div class="num-divider"></div>
+      </div>
+      <div class="num-item">
+        <div class="num-value" data-special="24/7">&mdash;</div>
+        <div class="num-label">Surveillance autonome</div>
+        <div class="num-divider"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── TECH STACK — CHAPITRE 04 ── -->
+<section id="tech">
+  <div class="section-inner">
+    <div class="chapter-label" id="ch-tech"><span class="ch-dot"></span><span>Chapitre 04 &mdash; Technologies</span></div>
+    <div class="section-tag">Technologies</div>
+    <h2 class="section-heading">Chaque composant<br>a sa raison d'être.</h2>
+    <div class="stack-grid">
+      <div class="stack-item">
+        <div class="stack-cat">Intelligence artificielle</div>
+        <h4>YOLOv8n + ONNX</h4>
+        <p>Le modèle nano est le seul à pouvoir tourner en temps réel sur le CPU ARM du Raspberry Pi sans GPU. Export ONNX pour une inférence optimisée.</p>
+      </div>
+      <div class="stack-item">
+        <div class="stack-cat">Communication</div>
+        <h4>MQTT / Mosquitto</h4>
+        <p>Protocole publish-subscribe conçu pour l'IoT. Messages légers, faible latence, découplage total entre capteurs et serveur.</p>
+      </div>
+      <div class="stack-item">
+        <div class="stack-cat">Microcontrôleur</div>
+        <h4>ESP32</h4>
+        <p>WiFi intégré, faible consommation, GPIO pour les capteurs DHT22, humidité sol et relais de commande des pompes.</p>
+      </div>
+      <div class="stack-item">
+        <div class="stack-cat">Serveur</div>
+        <h4>Flask + SQLite</h4>
+        <p>Framework léger Python qui cohabite avec YOLOv8 sur le même Pi. SQLite évite d'installer un serveur BDD séparé.</p>
+      </div>
+      <div class="stack-item">
+        <div class="stack-cat">Matériel</div>
+        <h4>Raspberry Pi 4</h4>
+        <p>Centre névralgique du système : héberge le broker MQTT, le serveur web, l'inférence IA et la base de données.</p>
+      </div>
+      <div class="stack-item">
+        <div class="stack-cat">Sécurité</div>
+        <h4>9 règles SEC1-9</h4>
+        <p>Dose maximale, cooldown entre injections, vérification du réservoir, arrêt d'urgence physique et logiciel.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── CTA — EPILOGUE ── -->
+<section class="cta-section">
+  <div class="section-inner">
+    <div class="chapter-label" id="ch-cta" style="justify-content:center"><span class="ch-dot"></span><span>Épilogue &mdash; Système opérationnel</span></div>
+    <div class="section-tag">Système opérationnel</div>
+    <h2 class="section-heading">Accédez au tableau<br>de bord en direct.</h2>
+    <p class="section-desc">Capteurs, détections, alertes et commandes manuelles — tout est accessible depuis votre navigateur.</p>
+    <a href="/dashboard" class="btn btn-primary" id="cta-btn">Ouvrir le monitoring <span class="btn-arrow">&rarr;</span></a>
+  </div>
+</section>
+
+<footer>
+  Serre Tomate Intelligente &mdash; Projet de Fin d'Études 2025-2026 &mdash; Encadrante : <a href="#">Janet Fattah</a>
+</footer>
+
+<!-- ── LIBRARIES (CDN) ── -->
+<script src="https://unpkg.com/three@0.164.1/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+
+<script>
+/* ============================================================
+   1. THREE.JS — FLUID PAINT BACKGROUND WITH CURSOR REACTION
+   ============================================================ */
+(function initThreeJS() {
+  const canvas = document.getElementById('bg');
+  if (!canvas || typeof THREE === 'undefined' || window.innerWidth < 901) return;
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const geo = new THREE.PlaneGeometry(2, 2);
+
+  /* ---- GLSL Shaders ---- */
+  const vert = `
+    varying vec2 vUv;
+    void main(){
+      vUv = uv;
+      gl_Position = vec4(position, 1.0);
+    }
+  `;
+
+  const frag = `
+    precision highp float;
+    varying vec2 vUv;
+    uniform float uTime;
+    uniform vec2  uMouse;
+    uniform float uScroll;
+    uniform vec2  uRes;
+
+    /* --- Hash & layered noise --- */
+    float hash(vec2 p){
+      p = fract(p * vec2(127.1, 311.7));
+      p += dot(p, p + 27.19);
+      return fract(p.x * p.y);
+    }
+    float sNoise(vec2 p){
+      vec2 i = floor(p), f = fract(p);
+      f = f*f*(3.0-2.0*f);
+      return mix(
+        mix(hash(i),       hash(i+vec2(1,0)), f.x),
+        mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x),
+        f.y
+      );
+    }
+    float fbm(vec2 p){
+      float v=0.0, a=0.5;
+      /* slight rotation each octave for organic feel */
+      mat2 rot = mat2(0.8660, 0.5, -0.5, 0.8660);
+      for(int i=0;i<6;i++){
+        v += a * sNoise(p);
+        p  = rot * p * 2.1 + 0.37;
+        a *= 0.48;
+      }
+      return v;
+    }
+
+    /* --- Chapter colour palette (scroll 0→1) --- */
+    vec3 chapterCol(float s){
+      vec3 cream  = vec3(0.980, 0.972, 0.957);  /* #faf8f4 */
+      vec3 warm   = vec3(0.953, 0.941, 0.918);  /* #f3f0ea */
+      vec3 oliveH = vec3(0.880, 0.900, 0.860);  /* soft sage */
+      vec3 forest = vec3(0.102, 0.235, 0.165);  /* #1a3c2a */
+      vec3 warmB  = vec3(0.945, 0.933, 0.910);
+      vec3 creamB = vec3(0.978, 0.970, 0.953);
+
+      float n = clamp(s, 0.0, 1.0) * 5.0;
+      float t = smoothstep(0.0, 1.0, fract(n));
+      int   seg = int(n);
+
+      if (seg == 0) return mix(cream,  warm,   t);
+      if (seg == 1) return mix(warm,   oliveH, t);
+      if (seg == 2) return mix(oliveH, forest, t);
+      if (seg == 3) return mix(forest, warmB,  t);
+      if (seg == 4) return mix(warmB,  creamB, t);
+      return creamB;
+    }
+
+    void main(){
+      vec2 uv = vUv;
+      float ar = uRes.x / uRes.y;
+      vec2 p   = uv * vec2(ar, 1.0);
+
+      /* Mouse: local swirl distortion */
+      vec2 mPos = uMouse * vec2(ar, 1.0);
+      float mD  = length(p - mPos);
+      float mStr = exp(-mD * mD * 4.5) * 0.14;
+      vec2  mDir = normalize(p - mPos + 0.001);
+
+      float t = uTime * 0.032;
+
+      /* Domain warping — 3 fbm layers */
+      vec2 q = vec2(
+        fbm(p + t),
+        fbm(p + vec2(5.2, 1.3) + t * 0.65)
+      );
+      q += mDir * mStr;          /* inject cursor distortion */
+
+      vec2 r = vec2(
+        fbm(p + 1.5*q + vec2(1.7, 9.2) + t*0.45),
+        fbm(p + 1.5*q + vec2(8.3, 2.8) + t*0.28)
+      );
+
+      float f = fbm(p + 2.1*r + t*0.18);
+
+      /* Chapter base colour */
+      vec3 base  = chapterCol(uScroll);
+      vec3 light = mix(base, vec3(1.0), 0.13);
+      vec3 dark  = base * 0.80;
+
+      /* Painted texture blend */
+      vec3 col = mix(dark, light, f);
+      col = mix(col, base, 0.52);   /* pull toward chapter tone */
+
+      /* Cursor warm glow (forest-green tint) */
+      float glow = exp(-mD * mD * 7.0);
+      col += glow * 0.045 * vec3(0.18, 0.38, 0.24);
+
+      /* Soft vignette */
+      float vig = 1.0 - 0.22 * pow(length(uv - 0.5) * 1.6, 2.0);
+      col *= vig;
+
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    }
+  `;
+
+  const uniforms = {
+    uTime:   { value: 0.0 },
+    uMouse:  { value: new THREE.Vector2(0.5, 0.5) },
+    uScroll: { value: 0.0 },
+    uRes:    { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
+  };
+
+  scene.add(new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms })));
+
+  /* Smooth mouse tracking */
+  const targetMouse = { x: 0.5, y: 0.5 };
+  document.addEventListener('mousemove', e => {
+    targetMouse.x = e.clientX / window.innerWidth;
+    targetMouse.y = 1.0 - e.clientY / window.innerHeight;
+  });
+
+  /* Render loop */
+  let clock = 0;
+  (function tick() {
+    requestAnimationFrame(tick);
+    clock += 0.016;
+    uniforms.uTime.value = clock;
+    uniforms.uMouse.value.x += (targetMouse.x - uniforms.uMouse.value.x) * 0.045;
+    uniforms.uMouse.value.y += (targetMouse.y - uniforms.uMouse.value.y) * 0.045;
+    renderer.render(scene, camera);
+  })();
+
+  /* Resize */
+  window.addEventListener('resize', () => {
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    uniforms.uRes.value.set(window.innerWidth, window.innerHeight);
+  });
+
+  /* Expose uniforms for scroll updates */
+  window._bgUniforms = uniforms;
+})();
+
+
+/* ============================================================
+   2. LENIS — BUTTERY SMOOTH SCROLL
+   ============================================================ */
+const lenis = new Lenis({
+  lerp: 0.072,
+  smoothWheel: true,
+  wheelMultiplier: 0.95,
+});
+
+lenis.on('scroll', ({ scroll, limit, progress }) => {
+  /* Update nav */
+  document.getElementById('nav').classList.toggle('scrolled', scroll > 60);
+  /* Drive Three.js colour morphing */
+  if (window._bgUniforms) {
+    window._bgUniforms.uScroll.value = progress;
+  }
+});
+
+
+/* ============================================================
+   3. GSAP — REGISTER + LENIS SYNC
+   ============================================================ */
+gsap.registerPlugin(ScrollTrigger);
+
+/* Connect Lenis to GSAP ticker so ScrollTrigger stays in sync */
+gsap.ticker.add(time => lenis.raf(time * 1000));
+gsap.ticker.lagSmoothing(0);
+
+
+/* ============================================================
+   4. HERO — CINEMATIC ENTRANCE
+   ============================================================ */
+(function heroEntrance() {
+  const tl = gsap.timeline({ delay: 0.25 });
+
+  /* Tag badge flicker-in */
+  tl.to('.hero-tag', {
+    opacity: 1,
+    duration: 0.7,
+    ease: 'power2.out'
+  });
+
+  /* H1 words slide up from clip */
+  tl.to('.word-inner', {
+    y: '0%',
+    stagger: 0.07,
+    duration: 0.85,
+    ease: 'power4.out'
+  }, '-=0.25');
+
+  /* Desc fade */
+  tl.to('.hero-desc', {
+    opacity: 1,
+    y: 0,
+    duration: 0.75,
+    ease: 'power3.out'
+  }, '-=0.45');
+
+  /* Buttons pop in */
+  tl.to('.hero-actions', {
+    opacity: 1,
+    y: 0,
+    duration: 0.65,
+    ease: 'back.out(1.7)'
+  }, '-=0.35');
+
+  /* Hero image fade + subtle zoom-out start */
+  tl.to('.hero-visual', {
+    opacity: 1,
+    duration: 1.4,
+    ease: 'power2.out'
+  }, 0.15);
+})();
+
+
+/* ============================================================
+   5. CHAPTER LABEL REVEAL (shared helper)
+   ============================================================ */
+function revealChapterLabel(id, trigger) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  ScrollTrigger.create({
+    trigger,
+    start: 'top 78%',
+    onEnter() {
+      gsap.to(el, { opacity: 1, x: 0, duration: 0.7, ease: 'power3.out' });
+    },
+    once: true
+  });
+}
+revealChapterLabel('ch-about',   '#about');
+revealChapterLabel('ch-pipeline','#pipeline');
+revealChapterLabel('ch-numbers', '.numbers-section');
+revealChapterLabel('ch-tech',    '#tech');
+revealChapterLabel('ch-cta',     '.cta-section');
+
+
+/* ============================================================
+   6. SECTION TAGS, HEADINGS, DESCS — STAGGERED SLIDE-UP
+   ============================================================ */
+document.querySelectorAll('.section-tag, .section-heading, .section-desc').forEach(el => {
+  ScrollTrigger.create({
+    trigger: el,
+    start: 'top 83%',
+    onEnter() {
+      gsap.to(el, {
+        opacity: 1,
+        y: 0,
+        duration: el.classList.contains('section-heading') ? 0.95 : 0.72,
+        ease: el.classList.contains('section-heading') ? 'power3.out' : 'power2.out',
+        delay: el.classList.contains('section-desc') ? 0.08 : 0
+      });
+    },
+    once: true
+  });
+});
+
+
+/* ============================================================
+   7. ABOUT — BENTO CASCADE
+   ============================================================ */
+ScrollTrigger.create({
+  trigger: '.bento',
+  start: 'top 72%',
+  onEnter() {
+    gsap.to('.bento-card', {
+      opacity: 1,
+      y: 0,
+      stagger: { each: 0.09, from: 'start' },
+      duration: 0.85,
+      ease: 'power3.out'
+    });
+  },
+  once: true
+});
+
+/* 3D tilt on hover (non-image cards) */
+document.querySelectorAll('.bento-card:not(.b-img)').forEach(card => {
+  card.addEventListener('mousemove', e => {
+    const r = card.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width  - 0.5;
+    const y = (e.clientY - r.top)  / r.height - 0.5;
+    card.style.transform = `translateY(-4px) perspective(700px) rotateX(${-y*5}deg) rotateY(${x*5}deg)`;
+  });
+  card.addEventListener('mouseleave', () => { card.style.transform = ''; });
+});
+
+
+/* ============================================================
+   8. PIPELINE — DOMINO STAGGER
+   ============================================================ */
+ScrollTrigger.create({
+  trigger: '.pipeline',
+  start: 'top 72%',
+  onEnter() {
+    gsap.to('.pipe-step', {
+      opacity: 1,
+      x: 0,
+      stagger: { each: 0.13, from: 'start' },
+      duration: 0.78,
+      ease: 'back.out(1.6)'
+    });
+  },
+  once: true
+});
+
+
+/* ============================================================
+   9. NUMBERS — COUNTER + DIVIDER ANIMATION
+   ============================================================ */
+ScrollTrigger.create({
+  trigger: '.numbers-section',
+  start: 'top 62%',
+  onEnter() {
+    /* Slide items in */
+    gsap.to('.num-item', {
+      opacity: 1,
+      y: 0,
+      stagger: 0.14,
+      duration: 0.85,
+      ease: 'power3.out'
+    });
+
+    /* Draw dividers */
+    gsap.to('.num-divider', {
+      scaleX: 1,
+      stagger: 0.14,
+      duration: 0.6,
+      delay: 0.5,
+      ease: 'power2.inOut'
+    });
+
+    /* Count-up for numeric targets */
+    document.querySelectorAll('.num-value[data-target]').forEach((el, i) => {
+      const tgt    = parseInt(el.dataset.target, 10);
+      const pre    = el.dataset.prefix  || '';
+      const suf    = el.dataset.suffix  || '';
+      const obj    = { val: 0 };
+      gsap.to(obj, {
+        val: tgt,
+        duration: 2.0,
+        delay: i * 0.16,
+        ease: 'power2.out',
+        snap: { val: 1 },
+        onUpdate() { el.textContent = pre + Math.round(obj.val) + suf; }
+      });
+    });
+
+    /* "24/7" typewriter */
+    const specEl = document.querySelector('.num-value[data-special]');
+    if (specEl) {
+      const final = specEl.dataset.special;
+      specEl.textContent = '';
+      let built = '', idx = 0;
+      setTimeout(() => {
+        const iv = setInterval(() => {
+          built += final[idx++];
+          specEl.textContent = built;
+          if (idx >= final.length) clearInterval(iv);
+        }, 180);
+      }, 350);
+    }
+  },
+  once: true
+});
+
+
+/* ============================================================
+   10. TECH STACK — WAVE GRID STAGGER
+   ============================================================ */
+ScrollTrigger.create({
+  trigger: '.stack-grid',
+  start: 'top 72%',
+  onEnter() {
+    gsap.to('.stack-item', {
+      opacity: 1,
+      y: 0,
+      stagger: { each: 0.09, grid: [2,3], from: 'start' },
+      duration: 0.78,
+      ease: 'power3.out'
+    });
+  },
+  once: true
+});
+
+
+/* ============================================================
+   11. CTA — PARTICLE BURST + BUTTON POP
+   ============================================================ */
+ScrollTrigger.create({
+  trigger: '.cta-section',
+  start: 'top 65%',
+  onEnter() {
+    const section = document.querySelector('.cta-section');
+    const palette = ['#2d5a3f','#5a6e3a','#b8943e','#c4553a','#1a3c2a','#d4735e','#a08030'];
+
+    /* ── Particle burst ── */
+    const COUNT = 72;
+    for (let i = 0; i < COUNT; i++) {
+      const dot = document.createElement('div');
+      dot.className = 'cta-particle';
+      const sz    = 4 + Math.random() * 11;
+      const color = palette[Math.floor(Math.random() * palette.length)];
+      const angle = Math.random() * Math.PI * 2;
+      const dist  = 70 + Math.random() * 320;
+      Object.assign(dot.style, {
+        width:      sz + 'px',
+        height:     sz + 'px',
+        background: color,
+        left:       '50%',
+        top:        '50%',
+        opacity:    '0',
+      });
+      section.appendChild(dot);
+
+      const delay = Math.random() * 0.45;
+      const dur   = 1.1 + Math.random() * 0.9;
+      gsap.timeline()
+        .to(dot, { opacity: 0.75 + Math.random() * 0.25, duration: 0.12, delay })
+        .to(dot, {
+          x: Math.cos(angle) * dist,
+          y: Math.sin(angle) * dist,
+          opacity: 0,
+          duration: dur,
+          ease: 'power3.out'
+        }, '<+0.04');
+    }
+    /* Clean up particles after they've faded */
+    setTimeout(() => {
+      section.querySelectorAll('.cta-particle').forEach(d => d.remove());
+    }, 3200);
+
+    /* ── Button pop ── */
+    gsap.from('#cta-btn', {
+      scale: 0.65,
+      opacity: 0,
+      duration: 0.7,
+      delay: 0.38,
+      ease: 'back.out(2.2)'
+    });
+
+    /* ── Sustained pulse glow on button ── */
+    setTimeout(() => {
+      const btn = document.getElementById('cta-btn');
+      if (btn) btn.classList.add('btn-pulsing');
+    }, 1200);
+  },
+  once: true
+});
+</script>
+</body>
+</html>
