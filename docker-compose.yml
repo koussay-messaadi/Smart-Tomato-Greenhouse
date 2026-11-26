@@ -1,0 +1,32 @@
+services:
+  greenhouse:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      FLASK_HOST: 0.0.0.0
+      FLASK_PORT: "5000"
+      FLASK_DEBUG: "false"
+      SECRET_KEY: ${SECRET_KEY:-change-me-in-production}
+      MQTT_BROKER_HOST: mosquitto
+      MQTT_BROKER_PORT: "1883"
+      MQTT_CLIENT_ID: serre-rpi-backend
+    depends_on:
+      - mosquitto
+    volumes:
+      - ./serre.db:/app/serre.db
+      - ./models:/app/models:ro
+      - ./static/uploads:/app/static/uploads
+    restart: unless-stopped
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto-data:/mosquitto/data
+    restart: unless-stopped
+
+volumes:
+  mosquitto-data:
